@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Habit Tracker</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body { background:black; color:white; text-align:center; font-family:Arial; }
+
+input, button {
+    margin:5px;
+    padding:8px;
+    background:#111;
+    color:white;
+    border:1px solid white;
+}
+
+button { background:white; color:black; }
+
+.habit {
+    border:1px solid white;
+    margin:10px;
+    padding:10px;
+}
+
+.done {
+    text-decoration: line-through;
+    opacity:0.6;
+}
+
+.progress {
+    width:80%;
+    margin:auto;
+    background:#222;
+}
+
+.bar {
+    height:20px;
+    background:white;
+}
+</style>
+</head>
+
+<body>
+
+<h2>📊 Habit Tracker</h2>
+<div id="time"></div>
+
+<h3>➕ Add Habit</h3>
+<input id="name" placeholder="Habit">
+<input type="time" id="start">
+<input type="time" id="end">
+<button onclick="addHabit()">Add</button>
+
+<h3>📋 Habits</h3>
+<div id="list"></div>
+
+<h3>📊 Progress</h3>
+<div class="progress">
+    <div class="bar" id="bar"></div>
+</div>
+
+<h3>📈 Weekly Chart</h3>
+<canvas id="chart"></canvas>
+
+<script>
+let habits = JSON.parse(localStorage.getItem("habits")) || [];
+
+function timeUpdate(){
+    let d = new Date();
+    document.getElementById("time").innerText =
+    "📅 " + d.toDateString() + " ⏰ " + d.toLocaleTimeString();
+}
+setInterval(timeUpdate,1000);
+timeUpdate();
+
+function save(){
+    localStorage.setItem("habits", JSON.stringify(habits));
+}
+
+function addHabit(){
+    let name = document.getElementById("name").value;
+    let start = document.getElementById("start").value;
+    let end = document.getElementById("end").value;
+
+    if(!name) return alert("Enter habit");
+
+    habits.push({ name, start, end, history:{} });
+    save();
+    render();
+}
+
+function toggle(i){
+    let today = new Date().toDateString();
+    habits[i].history[today] = !habits[i].history[today];
+    save();
+    render();
+}
+
+function streak(h){
+    let s=0;
+    let d=new Date();
+
+    while(true){
+        let day=d.toDateString();
+        if(h.history[day]){
+            s++;
+            d.setDate(d.getDate()-1);
+        } else break;
+    }
+    return s;
+}
+
+function render(){
+    let list=document.getElementById("list");
+    list.innerHTML="";
+    let done=0;
+
+    habits.forEach((h,i)=>{
+        let today=new Date().toDateString();
+        let isDone=h.history[today];
+
+        if(isDone) done++;
+
+        list.innerHTML+=`
+        <div class="habit ${isDone?'done':''}">
+            <h4>${h.name}</h4>
+            ⏰ ${h.start} - ${h.end}<br>
+            🔥 Streak: ${streak(h)} days<br><br>
+
+            <label>
+                <input type="checkbox"
+                onchange="toggle(${i})"
+                ${isDone?'checked':''}>
+                ${isDone?'✅ Done':'❌ Not Done'}
+            </label>
+        </div>
+        `;
+    });
+
+    progress(done);
+    chartDraw();
+}
+
+function progress(done){
+    let total=habits.length;
+    let percent=total? (done/total)*100:0;
+    document.getElementById("bar").style.width=percent+"%";
+}
+
+let chart;
+
+function chartDraw(){
+    let data=[];
+
+    for(let i=6;i>=0;i--){
+        let d=new Date();
+        d.setDate(d.getDate()-i);
+        let day=d.toDateString();
+
+        let count=0;
+        habits.forEach(h=>{
+            if(h.history[day]) count++;
+        });
+
+        data.push(count);
+    }
+
+    if(chart) chart.destroy();
+
+    chart=new Chart(document.getElementById("chart"),{
+        type:'line',
+        data:{
+            labels:["-6","-5","-4","-3","-2","-1","Today"],
+            datasets:[{
+                label:"Done",
+                data:data,
+                borderColor:"white"
+            }]
+        }
+    });
+}
+
+render();
+</script>
+
+</body>
+</html>
